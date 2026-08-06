@@ -33,7 +33,7 @@
        <enum>Qt::LayoutDirection::LeftToRight</enum>
       </property>
       <property name="currentIndex">
-       <number>1</number>
+       <number>0</number>
       </property>
       <widget class="QWidget" name="tab">
        <attribute name="title">
@@ -287,7 +287,7 @@
                 <rect>
                  <x>10</x>
                  <y>90</y>
-                 <width>351</width>
+                 <width>251</width>
                  <height>22</height>
                 </rect>
                </property>
@@ -382,6 +382,70 @@
                </property>
                <property name="value">
                 <number>5</number>
+               </property>
+              </widget>
+              <widget class="QPushButton" name="redrawButton">
+               <property name="geometry">
+                <rect>
+                 <x>270</x>
+                 <y>90</y>
+                 <width>91</width>
+                 <height>23</height>
+                </rect>
+               </property>
+               <property name="text">
+                <string>Redraw</string>
+               </property>
+              </widget>
+              <widget class="QSpinBox" name="lowSpinBox">
+               <property name="geometry">
+                <rect>
+                 <x>370</x>
+                 <y>90</y>
+                 <width>61</width>
+                 <height>23</height>
+                </rect>
+               </property>
+               <property name="minimum">
+                <number>-60</number>
+               </property>
+               <property name="maximum">
+                <number>100</number>
+               </property>
+               <property name="value">
+                <number>0</number>
+               </property>
+              </widget>
+              <widget class="QSpinBox" name="highSpinBox">
+               <property name="geometry">
+                <rect>
+                 <x>440</x>
+                 <y>90</y>
+                 <width>61</width>
+                 <height>23</height>
+                </rect>
+               </property>
+               <property name="minimum">
+                <number>-60</number>
+               </property>
+               <property name="maximum">
+                <number>100</number>
+               </property>
+               <property name="value">
+                <number>80</number>
+               </property>
+              </widget>
+              <widget class="QLabel" name="label_49">
+               <property name="geometry">
+                <rect>
+                 <x>510</x>
+                 <y>92</y>
+                 <width>31</width>
+                 <height>20</height>
+                </rect>
+               </property>
+               <property name="text">
+                <string>dBuV</string>
                </property>
               </widget>
              </widget>
@@ -1952,7 +2016,7 @@
      <x>0</x>
      <y>0</y>
      <width>1166</width>
-     <height>20</height>
+     <height>21</height>
     </rect>
    </property>
    <widget class="QMenu" name="menu_File">

@@ -51,6 +51,7 @@ private slots:
     
     void vertical1Clicked();        
     void TransducerChanged();
+    void redrawSpectrum();
     
     void onPARemoteClicked();
     void onPAHVOnClicked();
@@ -62,7 +63,7 @@ private slots:
     void testpushButton_clicked();
 
     // --- Spouštění měření (Measurement Triggers) ---
-    void onSpectrum1Clicked();        
+    void onSpectrum1Clicked();
     void onCS114Clicked();
     void onCS114MeasureClicked();
     void stopMeasurement();

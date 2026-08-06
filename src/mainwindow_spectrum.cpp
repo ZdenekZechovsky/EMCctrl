@@ -552,3 +552,9 @@ void MainWindow::on_tracerSpinBox_1_valueChanged(int arg1)
         ui->qcustomplotWidget->replot();
     }
 }
+
+void MainWindow::redrawSpectrum()
+{
+    ui->qcustomplotWidget->yAxis->setRange(ui->lowSpinBox->value(), ui->highSpinBox->value());
+    ui->qcustomplotWidget->replot();
+}
