@@ -47,7 +47,6 @@ NetworkAutomaton::NetworkAutomaton(GpibDevice* device, tEMC_measurement *emc, QO
     m_logger->setGistId(id);
     m_logger->setFileName(filename);
 
-
     // 4. Vytvoření vlákna a přesun loggeru do něj
     QThread *loggerThread = new QThread(this);
     m_logger->moveToThread(loggerThread);
@@ -253,6 +252,17 @@ void NetworkAutomaton::sendUdpPacket()
     request.packetType = SYS_DIAG_PACKET_TYPE_DIAG;
     //request.responseDataFormat = SYS_DIAG_RESPONSE_DATA_FORMAT_STD;
     request.responseDataFormat = SYS_DIAG_RESPONSE_DATA_FORMAT_EXT;
+
+    if(m_config.enableStreaming) {
+        request.videoStreamingControl.enable_DVR_VID1 = 0;
+        request.videoStreamingControl.enable_DVR_VID2 = 0;
+        request.videoStreamingControl.enableStreaming = 1;
+    }
+    else {
+        request.videoStreamingControl.enable_DVR_VID1 = 0;
+        request.videoStreamingControl.enable_DVR_VID2 = 0;
+        request.videoStreamingControl.enableStreaming = 0;
+    }
 
     m_udpSocket->writeDatagram(
         reinterpret_cast<const char*>(&request),

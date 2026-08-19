@@ -69,6 +69,7 @@ void MainWindow::testpushButton_clicked()
         config.udpPeriod        = ui->spinBox_4->value();
         config.inactiveBase     = ui->spinBox_5->value();
         config.inactiveRand     = ui->spinBox_6->value();
+        config.enableStreaming  = ui->streamcheckBox->isChecked();
 
         // Spuštění a změna textu
         m_automaton->start(config);

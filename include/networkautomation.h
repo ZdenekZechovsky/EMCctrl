@@ -30,6 +30,7 @@ public:
         double udpPeriod;        // spinBox_4 (s)
         double inactiveBase;     // spinBox_5 (s)
         double inactiveRand;     // spinBox_6 (s)
+        bool enableStreaming;
     };
 
     void start(const Config &config);
