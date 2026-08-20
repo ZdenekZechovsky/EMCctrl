@@ -337,10 +337,21 @@ void NetworkAutomaton::onReadyRead()
                 logToFile(msg);
             }
 
+            bool ds90ub954_change = false;
+            if(memcmp(&response.Diag_ds90ub954, &response_old.Diag_ds90ub954, sizeof(response.Diag_ds90ub954))) {
+                ds90ub954_change = true;
+            }
+
+            bool ds90ub953_change = false;
+            if(memcmp(&response.Diag_ds90ub953, &response_old.Diag_ds90ub953, sizeof(response.Diag_ds90ub953))) {
+                ds90ub953_change = true;
+            }
+
             if(response.hwStatus != response_old.hwStatus ||
                 response.swStatus != response_old.swStatus ||
                 response.Diag_ZZ.GS12170_input_lock != response_old.Diag_ZZ.GS12170_input_lock ||
-                response.GS12170_CRC_error_CH0_counter!= response_old.GS12170_CRC_error_CH0_counter
+                response.GS12170_CRC_error_CH0_counter!= response_old.GS12170_CRC_error_CH0_counter ||
+                ds90ub954_change == true
                 ) {
 
                 double p6i, p25i, m25i;
@@ -351,21 +362,77 @@ void NetworkAutomaton::onReadyRead()
 
                 hwDevice->setDisplay(m_emc->PWR_addr, 1);
 
-                msg = QString("%1 U = %2V, I = %3A, HW = %4, SW = %5, t = %6/%7°C, SDI_lock = %8, SDI_CRC_error = %9, WxH = %10x%11")
+                msg = QString("%1 U = %2V, I = %3A, HW = %4, SW = %5, t = %6/%7°C,\r\nSDI_lock = %8, SDI_CRC_error = %9, WxH = %10x%11, 954 = %12 953 = %13")
                           .arg(timestamp)
                           .arg(p25u - m25u, 0, 'f', 2)
                           .arg(p25i, 0, 'f', 2)
-                          .arg(QString("0x%1")
-                                   .arg(response.hwStatus, 2, 16, QLatin1Char('0'))
-                                   .toUpper(), QString("0x%1")
-                                   .arg(response.swStatus, 2, 16, QLatin1Char('0'))
-                                   .toUpper())
+                          .arg(QString("0x%1").arg(response.hwStatus, 2, 16, QLatin1Char('0')) .toUpper(), QString("0x%1")
+                          .arg(response.swStatus, 2, 16, QLatin1Char('0')) .toUpper())
                           .arg(static_cast<double>(response.temperatureCPU) / 1000.0, 0, 'f', 2)
                           .arg(static_cast<double>(response.Diag_ZZ.temperature) / 256.0, 0, 'f', 2)
                           .arg(response.Diag_ZZ.GS12170_input_lock)
                           .arg(response.GS12170_CRC_error_CH0_counter)
                           .arg(response.Diag_ZZ.GS12170_raster_struc_4)
-                          .arg(response.Diag_ZZ.GS12170_raster_struc_1);
+                          .arg(response.Diag_ZZ.GS12170_raster_struc_1)
+                          .arg(ds90ub954_change)
+                          .arg(ds90ub953_change);
+
+                if(ds90ub954_change) {
+                    msg += QString("\r\n954:"
+                                   "\r\n device_sts %1"
+                                   "\r\n csi_sts %2"
+                                   "\r\n rx_port1_sts %3"
+                                   "\r\n rx_port2_sts %4"
+                                   "\r\n rx_par_err_hi %5"
+                                   "\r\n rx_par_err_lo %6"
+                                   "\r\n line_count_hi %7"
+                                   "\r\n line_count_lo %8"
+                                   "\r\n line_len1 %9"
+                                   "\r\n line_len0 %10"
+                                   "\r\n csi_rx_sts %11"
+                                   "\r\n csi_err_counter %12"
+                                   "\r\n i2c_read_sts %13")
+                    .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.device_sts, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.csi_sts, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.rx_port1_sts, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.rx_port2_sts, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.rx_par_err_hi, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.rx_par_err_lo, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.line_count_hi, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.line_count_lo, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.line_len1, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.line_len0, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.csi_rx_sts, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.csi_err_counter, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.i2c_read_sts, 16).rightJustified(4, '0').toUpper()));
+                }
+
+                if(ds90ub953_change) {
+                    msg += QString("\r\n953:"
+                                   "\r\n device_sts %1"
+                                   "\r\n general_status %2"
+                                   "\r\n crc_err_cnt1 %3"
+                                   "\r\n crc_err_cnt2 %4"
+                                   "\r\n csi_err_cnt %5"
+                                   "\r\n csi_err_status %6"
+                                   "\r\n csi_err_dlane01 %7"
+                                   "\r\n csi_err_dlane23 %8"
+                                   "\r\n csi_err_clk_lane %9"
+                                   "\r\n csi_ecc %10"
+                                   "\r\n i2c_read_sts %11")
+                    .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub954.device_sts, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.general_status, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.crc_err_cnt1, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.crc_err_cnt2, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.csi_err_cnt, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.csi_err_status, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.csi_err_dlane01, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.csi_err_dlane23, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.csi_err_clk_lane, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.csi_ecc, 16).rightJustified(2, '0').toUpper()))
+                        .arg(QString("0x%1").arg(QString::number(response.Diag_ds90ub953.i2c_read_sts, 16).rightJustified(2, '0').toUpper()));
+
+                }
 
                 logToFile(msg);
             }
