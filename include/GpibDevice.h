@@ -64,6 +64,7 @@ public:
     // ESI Analyzer configuration and basic readout
     double initSpectrumRead(unsigned char gpibAddr, double fstart, double fstop, int ord, int data_chunk_time);
     double initSpectrumReadCE102(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time);
+    double initSpectrumNoTransducer(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time);
 
     int sweepEsiBlocked(int ud,
                         double fstart,

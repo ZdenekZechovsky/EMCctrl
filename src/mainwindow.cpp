@@ -109,6 +109,7 @@ void MainWindow::setupGroups()
     ui->comboBox_1->addItem("HL222   Log-periodic antenna", 2);
     ui->comboBox_1->addItem("HF906   Horn antenna", 3);
     ui->comboBox_1->addItem("CE102   50uH power network", 4);
+    ui->comboBox_1->addItem("Transducer Off", 5);
 
     ui->comboBox_2->clear(); // Vymaže případné testovací položky z Designeru
     ui->comboBox_2->addItem("1%", 0);   // Text, Data (QVariant)

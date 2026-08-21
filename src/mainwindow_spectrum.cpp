@@ -252,11 +252,17 @@ void MainWindow::prepareNewGraphSpectrum()
         }
         m_currentGraph->setName(QString("Trace %1 %2").arg(stepNumber - 3).arg(ui->lineEdit_1->text()));
     }
-    else {
+    else if(ord == 4){
         if((stepNumber - 1) <= 1) {
             m_colorIndex = 0;
         }
         m_currentGraph->setName(QString("Trace %1 %2").arg(stepNumber - 1).arg(ui->lineEdit_1->text()));
+    }
+    else if(ord == 5){
+        if((stepNumber - 1) <= 0) {
+            m_colorIndex = 0;
+        }
+        m_currentGraph->setName(QString("Trace %1 %2").arg(stepNumber - 0).arg(ui->lineEdit_1->text()));
     }
 
     QColor color = m_graphColors[m_colorIndex % m_graphColors.size()];
@@ -330,7 +336,18 @@ void MainWindow::TransducerChanged()
 
         ui->verticalButton_1->setText("Plus");
         break;
+    case 5:
+        ui->fstartSpinBox_1->setMinimum(0.01);
+        ui->fstartSpinBox_1->setMaximum(6000.0);
+
+        ui->fstopSpinBox_1->setMinimum(0.01);
+        ui->fstopSpinBox_1->setMaximum(6000.0);
+
+        ui->verticalButton_1->setText("-");
+        break;
     }
+
+
     ui->fstartSpinBox_1->setValue(ui->fstartSpinBox_1->minimum());
     ui->fstopSpinBox_1->setValue(ui->fstopSpinBox_1->maximum());
 
@@ -474,7 +491,9 @@ void MainWindow::spectrumProcess(double fstart, double fstop, int ord)
     if( fstart != fstart_old ||
         fstop != fstop_old ||
         (ord < 4 && stepNumber == 3) ||
-        (ord >= 4 && stepNumber == 1))  {
+        (ord == 4 && stepNumber == 1) ||
+        (ord == 5 && stepNumber == 0)
+        )  {
         setupPlot(ui->qcustomplotWidget, fstart, fstop, ord);
         fstart_old = fstart;
         fstop_old = fstop;
@@ -489,10 +508,15 @@ void MainWindow::spectrumProcess(double fstart, double fstop, int ord)
         gpibDevice->initSpectrumRead(EMC.ESI_addr, fstart, fstop, ord, data_chunk_time);
         measurement_name_str = "RE-102";
     }
-    else {
+    else if(ord == 4){
         // Initialize ESI through hardware layer
         gpibDevice->initSpectrumReadCE102(EMC.ESI_addr, fstart, fstop, data_chunk_time);
         measurement_name_str = "CE-102";
+    }
+    else if(ord == 5){
+        // Initialize ESI through hardware layer
+        gpibDevice->initSpectrumNoTransducer(EMC.ESI_addr, fstart, fstop, data_chunk_time);
+        measurement_name_str = "No Transducer";
     }
 
     QString polarizationstr = ui->verticalButton_1->text();

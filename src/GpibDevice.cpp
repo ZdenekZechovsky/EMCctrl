@@ -410,6 +410,114 @@ double GpibDevice::initSpectrumReadCE102(unsigned char gpibAddr, double fstart, 
     return 0;
 }
 
+double GpibDevice::initSpectrumNoTransducer(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time) {
+    if (gpibAddr == 0) return 0.0;
+
+    int timeout = T1s;
+    if(data_chunk_time <= 2) {
+        timeout = T10s;
+    }
+    else if(data_chunk_time <= 6) {
+        timeout = T10s;
+    }
+    else if(data_chunk_time <= 26) {
+        timeout = T30s;
+    }
+    else if(data_chunk_time <= 96) {
+        timeout = T100s;
+    }
+    else if(data_chunk_time <= 296) {
+        timeout = T300s;
+    }
+    else if(data_chunk_time <= 996) {
+        timeout = T1000s;
+    }
+
+    esiDescriptor = ibdev(0, gpibAddr, 0, timeout, 1, 0);
+
+    writeCommand(esiDescriptor, "*RST\n");
+    writeCommand(esiDescriptor, "*CLS\n");
+    //writeCommand(esiDescriptor, "*IDN?\n");
+
+    writeCommand(esiDescriptor, "INST:SEL REC\n");
+    writeCommand(esiDescriptor, "DISP:PSAV OFF\n");
+    writeCommand(esiDescriptor, "DISP:FORM SING\n");
+    writeCommand(esiDescriptor, "DISP:TRAC:Y 100dB\n");
+    writeCommand(esiDescriptor, "INIT2:DISP ON\n");
+    writeCommand(esiDescriptor, "INP:TYPE INPUT2\n");          // input 2
+    writeCommand(esiDescriptor, "INP:ATT:PROT OFF\n");
+    writeCommand(esiDescriptor, "INP:ATT:AUTO ON\n");          // auto attenuator on
+    writeCommand(esiDescriptor, "INP:GAIN:STAT OFF\n");        // preamp off (gain)
+    writeCommand(esiDescriptor, "INP:GAIN:AUTO OFF\n");
+    writeCommand(esiDescriptor, "SYSTem:DISPlay:UPDate ON\n");
+
+
+    writeCommand(esiDescriptor, "CORR:TRAN OFF\n");
+    writeCommand(esiDescriptor, "INIT2:CONT OFF\n");
+
+    writeCommand(esiDescriptor, "TRAC1:MODE WRIT\n");
+    writeCommand(esiDescriptor, "FORM REAL,32\n");
+
+    writeCommand(esiDescriptor, "FREQ:MODE SCAN\n");
+    writeCommand(esiDescriptor, "SCAN:RANG:COUN 4\n");
+
+    char cmd[64];
+    //snprintf(cmd, sizeof(cmd), "FREQ:STAR %lf Hz\n", fstart); writeCommand(esiDescriptor, cmd);
+    //snprintf(cmd, sizeof(cmd), "FREQ:STOP %lf Hz\n", fstop); writeCommand(esiDescriptor, cmd);
+    writeCommand(esiDescriptor, "SENS:DET:REC:FUNC POS\n");
+
+    int i = 1;
+    for (auto& range : ranges) {
+        snprintf(cmd, sizeof(cmd), "SCAN%d:STAR %.2f MHz\n", i, range.Start_MHz);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:STOP %.2f MHz\n", i, range.Stop_MHz);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:STEP %.1f kHz\n", i, range.Step_size_kHz);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:BAND:RES %d kHz\n", i, range.Res_BW_kHz);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:TIME %d ms\n", i, range.Meas_Time_ms);
+        writeCommand(esiDescriptor, cmd);
+
+        // OPRAVA: Přidáno :AUTO do příkazu
+        //snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT:AUTO %s\n", i, (range.Auto_Ranging) ? "ON" : "OFF");
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT:AUTO OFF\n", i);
+        writeCommand(esiDescriptor, cmd);
+
+        // OPRAVA: Odstraněna mezera za % a smazáno MHz
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT 20dB\n", i);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:GAIN:STAT OFF\n", i);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:GAIN:AUTO OFF\n", i);
+        writeCommand(esiDescriptor, cmd);
+
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:TYPE INPUT%d\n", i, range.Input);
+        writeCommand(esiDescriptor, cmd);
+        i++;
+    }
+
+    writeCommand(esiDescriptor, "DISP:TRAC1 ON\n");
+    writeCommand(esiDescriptor, "DISP:TRAC2 OFF\n");
+    writeCommand(esiDescriptor, "DISP:TRAC3 OFF\n");
+    writeCommand(esiDescriptor, "DISP:TRAC4 OFF\n");
+
+    writeCommand(esiDescriptor, "INIT2:CONT OFF\n");
+
+    writeCommand(esiDescriptor, "CALC:LIM1:NAME 'CE102'\n");
+    writeCommand(esiDescriptor, "CALC:LIM1:TRAC 1\n");
+    writeCommand(esiDescriptor, "CALC:LIM1:UPP:STAT ON\n");
+    writeCommand(esiDescriptor, "CALC:LIM1:STAT ON\n");
+
+    return 0;
+}
+
 double GpibDevice::initSpectrumRead(unsigned char gpibAddr, double fstart, double fstop, int ord, int data_chunk_time) {
     if (gpibAddr == 0) return 0.0;
 

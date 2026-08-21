@@ -125,7 +125,7 @@ private:
                                     double fstop);
 
     // --- Vykreslovací funkce ---
-    void setupPlotCE102(QCustomPlot *customPlot, double fstart, double fstop);
+    void setupPlotCE102(QCustomPlot *customPlot, double fstart, double fstop);    
     void setupPlot(QCustomPlot *customPlot, double fstart, double fstop, int order);
     void setupPlotCS(QCustomPlot *customPlot, double fstart, double fstop, const QVector<double>& testFreqs);
     void setupPlotCSMeasure(QCustomPlot *customPlot, double fstart, double fstop, const QVector<double>& testFreqs);

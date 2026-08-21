@@ -472,14 +472,21 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
     case 4:
         rbw = ranges[0].Res_BW_kHz; step = ranges[0].Step_size_kHz; att = ranges[0].RF_Attn_dB;
         break;
+    case 5:
+        rbw = ranges[0].Res_BW_kHz; step = ranges[0].Step_size_kHz; att = ranges[0].RF_Attn_dB;
+        break;
     }
 
     if(order < 4) {
         titleElement->setText(QString("%1 RE-102 from %2 MHz to %3 MHz, operator %4")
                                   .arg(ui->unitEdit->text(), QString::number(fstart / 1e6), QString::number(fstop / 1e6), ui->operatorEdit->text()));
     }
-    else {
+    else if(order == 4){
         titleElement->setText(QString("%1 CE-102 from %2 MHz to %3 MHz, operator %4")
+                                  .arg(ui->unitEdit->text(), QString::number(fstart / 1e6), QString::number(fstop / 1e6), ui->operatorEdit->text()));
+    }
+    else if(order == 5){
+        titleElement->setText(QString("%1 No transducer from %2 MHz to %3 MHz, operator %4")
                                   .arg(ui->unitEdit->text(), QString::number(fstart / 1e6), QString::number(fstop / 1e6), ui->operatorEdit->text()));
     }
     titleElement->setFont(QFont("sans", 12, QFont::Bold));
@@ -559,7 +566,7 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
                 break;
         }
     }
-    else
+    else if(order == 4)
     {
         /*
         useLog = (fstop / fstart) >= 5.0;
@@ -581,6 +588,68 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
         customPlot->yAxis->setLabel("Level [dBµV]");
         customPlot->yAxis->setRange(-30, 100);
 */
+        useLog = (fstop / fstart) >= 5.0;
+        if (useLog) {
+            customPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
+            QSharedPointer<QCPAxisTickerText> textTicker(new QCPAxisTickerText);
+
+            // Zjistíme řádový rozsah pro exponenty (např. pro 1 GHz je to 9, pro 30 MHz to začne na 7)
+            int startExp = static_cast<int>(std::floor(std::log10(fstart)));
+            int stopExp = static_cast<int>(std::ceil(std::log10(fstop)));
+
+            const int labeledValues[] = {1, 2, 3, 4, 5, 6, 8};
+
+            // Procházíme dekády pomocí celočíselného exponentu (např. exp = 6, 7, 8, 9)
+            for (int exp = startExp; exp <= stopExp; ++exp) {
+
+                // Spočítáme aktuální dekádu (1e6, 1e7, 1e8, 1e9, atd.)
+                double decade = std::pow(10.0, exp);
+
+                for (int i = 1; i <= 9; ++i) {
+                    double tickValue = decade * i;
+
+                    // Zkontrolujeme, zda bod leží v našem zobrazovaném rozsahu (s malou rezervou kvůli float)
+                    if (tickValue >= (fstart * 0.99) && tickValue <= (fstop * 1.01)) {
+
+                        // Zformátujeme popisek podle vzoru ze zkušebny (1G, 2G, 50M...)
+                        QString label;
+                        if (tickValue >= 1e9) {
+                            label = QString("%1G").arg(tickValue / 1e9, 0, 'g', 3);
+                        } else if (tickValue >= 1e6) {
+                            label = QString("%1M").arg(tickValue / 1e6, 0, 'g', 3);
+                        } else if (tickValue >= 1e3) {
+                            label = QString("%1k").arg(tickValue / 1e3, 0, 'g', 3);
+                        } else {
+                            label = QString("%1").arg(tickValue, 0, 'g', 3);
+                        }
+
+                        bool showLabel = std::find(std::begin(labeledValues),
+                                                   std::end(labeledValues),
+                                                   i) != std::end(labeledValues);
+
+                        textTicker->addTick(tickValue, showLabel ? label : QString());
+
+                        // Přidáme hodnotu a její textový popisek na osu
+                        //textTicker->addTick(tickValue, label);
+                    }
+                }
+            }
+            customPlot->xAxis->setTicker(textTicker);
+        } else {
+            customPlot->xAxis->setScaleType(QCPAxis::stLinear);
+            QSharedPointer<QCPAxisTicker> linTicker(new QCPAxisTicker);
+            linTicker->setTickStepStrategy(QCPAxisTicker::tssReadability);
+            customPlot->xAxis->setTicker(linTicker);
+            customPlot->xAxis->setNumberFormat("f");
+            customPlot->xAxis->setNumberPrecision(3);
+            customPlot->xAxis->setTicker(QSharedPointer<MhzTicker>(new MhzTicker));
+        }
+        customPlot->xAxis->setLabel("Frequency [Hz]");
+        customPlot->yAxis->setLabel("Level [dBµV]");
+        customPlot->yAxis->setRange(-10, 100); // Upraven rozsah od -10 dBµV podle obrázku ze zkušebny
+    }
+    else if(order == 5)
+    {
         useLog = (fstop / fstart) >= 5.0;
         if (useLog) {
             customPlot->xAxis->setScaleType(QCPAxis::stLogarithmic);
@@ -694,13 +763,17 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
         graphLimit3->setName("RE102 limit (Large Aircraft)");
         graphLimit3->setData(freqs, limit3);
     }
-    else
+    else if(order == 4)
     {
         QCPGraph *graphLimit1 = customPlot->addGraph();
         // Plná čára (výchozí)
         graphLimit1->setPen(QPen(Qt::red, 1, Qt::SolidLine));
         graphLimit1->setName("CE102 limit");
         graphLimit1->setData(freqs, limit4);
+    }
+    else if(order == 5)
+    {
+
     }
 
     customPlot->xAxis->setRange(fstart, fstop);
