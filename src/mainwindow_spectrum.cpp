@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "src/ui_mainwindow.h"
 #include "ui_mainwindow.h"
 #include "StatusBarManager.h"
 
@@ -486,6 +487,8 @@ void MainWindow::spectrumProcess(double fstart, double fstop, int ord)
     ui->progressBar->setValue(0);
     int stepNumber = ui->qcustomplotWidget->graphCount();
 
+    EMC.tranducer_attenuator = ui->AtthighSpinBox->value();
+
     static double fstart_old = 0, fstop_old = 0;
 
     if( fstart != fstart_old ||
@@ -499,47 +502,30 @@ void MainWindow::spectrumProcess(double fstart, double fstop, int ord)
         fstop_old = fstop;
     }
 
-    // Initialize ESI through hardware layer
-    QString measurement_name_str;
-
     int data_chunk_time = ui->tracerSpinBox_2->value();
 
     if(ord <= 3) {
-        gpibDevice->initSpectrumRead(EMC.ESI_addr, fstart, fstop, ord, data_chunk_time);
-        measurement_name_str = "RE-102";
+        gpibDevice->initSpectrumRead(EMC.ESI_addr, fstart, fstop, ord, data_chunk_time);        
     }
     else if(ord == 4){
         // Initialize ESI through hardware layer
-        gpibDevice->initSpectrumReadCE102(EMC.ESI_addr, fstart, fstop, data_chunk_time);
-        measurement_name_str = "CE-102";
+        gpibDevice->initSpectrumReadCE102(EMC.ESI_addr, fstart, fstop, data_chunk_time);        
     }
     else if(ord == 5){
         // Initialize ESI through hardware layer
-        gpibDevice->initSpectrumNoTransducer(EMC.ESI_addr, fstart, fstop, data_chunk_time);
-        measurement_name_str = "No Transducer";
+        gpibDevice->initSpectrumNoTransducer(EMC.ESI_addr, fstart, fstop, data_chunk_time, EMC.tranducer_attenuator);
     }
 
-    QString polarizationstr = ui->verticalButton_1->text();
+    auto *watcher = new QFutureWatcher<void>(this);    
 
-    auto *watcher = new QFutureWatcher<void>(this);
-
-    QString filename = SetFilename(ui->unitEdit->text(),
-                                   measurement_name_str,
-                                   polarizationstr,
-                                   fstart,
-                                   fstop);
-
-    connect(watcher, &QFutureWatcher<void>::finished, this, [this, watcher, filename]() {
-        ui->qcustomplotWidget->savePdf(filename);
-        // Uloží surová data do C:/Projekty/mereni_vysledek.csv
-        exportAllGraphsToCsv(ui->qcustomplotWidget, filename);
+    connect(watcher, &QFutureWatcher<void>::finished, this, [this, watcher]() {
+        savePDFClicked();
         watcher->deleteLater();
     });
 
     // Run measurement in background thread via Manager
     QFuture<void> future = QtConcurrent::run([=, this]() {
-        measurementManager->runSpectrumRead(EMC.ESI_addr, fstart, fstop, stopFlag, pauseFlag, data_chunk_time);
-        StatusBarManager::instance().showMessage(QString("Graph saved to %1").arg(filename));
+        measurementManager->runSpectrumRead(EMC.ESI_addr, fstart, fstop, stopFlag, pauseFlag, data_chunk_time);        
     });
     watcher->setFuture(future);
 }
@@ -581,4 +567,34 @@ void MainWindow::redrawSpectrum()
 {
     ui->qcustomplotWidget->yAxis->setRange(ui->lowSpinBox->value(), ui->highSpinBox->value());
     ui->qcustomplotWidget->replot();
+}
+
+void MainWindow::savePDFClicked()
+{
+    int ord = ui->comboBox_1->currentData().toInt();
+    double fstart = ui->fstartSpinBox_1->value() * 1e6;
+    double fstop = ui->fstopSpinBox_1->value() * 1e6;
+    QString device_name_str = ui->unitEdit->text();
+    QString polarizationstr = ui->verticalButton_1->text();
+    QString measurement_name_str;
+
+    if(ord <= 3) {
+        measurement_name_str = "RE-102";
+    }
+    else if(ord == 4){
+        measurement_name_str = "CE-102";
+    }
+    else if(ord == 5){
+        measurement_name_str = "No Transducer";
+    }
+
+    QString filename = SetFilename(device_name_str,
+                                   measurement_name_str,
+                                   polarizationstr,
+                                   fstart,
+                                   fstop);
+
+    ui->qcustomplotWidget->savePdf(filename);
+    exportAllGraphsToCsv(ui->qcustomplotWidget, filename);
+    StatusBarManager::instance().showMessage(QString("Graph saved to %1").arg(filename));
 }

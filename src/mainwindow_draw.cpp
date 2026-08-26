@@ -597,7 +597,17 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
             int startExp = static_cast<int>(std::floor(std::log10(fstart)));
             int stopExp = static_cast<int>(std::ceil(std::log10(fstop)));
 
-            const int labeledValues[] = {1, 2, 3, 4, 5, 6, 8};
+            // 1. Správný výpočet počtu dekád pomocí logaritmu
+            double decade_cnt = std::log10(fstop / fstart);
+
+            // 2. Deklarace vektoru před podmínkou, aby byl dostupný i ve for-cyklu
+            std::vector<int> labeledValues;
+
+            if (decade_cnt > 3) {
+                labeledValues = {1, 2, 5, 8};
+            } else {
+                labeledValues = {1, 2, 3, 4, 5, 6, 8};
+            }
 
             // Procházíme dekády pomocí celočíselného exponentu (např. exp = 6, 7, 8, 9)
             for (int exp = startExp; exp <= stopExp; ++exp) {
@@ -623,17 +633,15 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
                             label = QString("%1").arg(tickValue, 0, 'g', 3);
                         }
 
-                        bool showLabel = std::find(std::begin(labeledValues),
-                                                   std::end(labeledValues),
-                                                   i) != std::end(labeledValues);
+                        // 3. Kontrola, zda se 'i' nachází ve vektoru (pomocí std::find)
+                        bool showLabel = std::find(labeledValues.begin(), labeledValues.end(), i) != labeledValues.end();
 
+                        // Přidáme hodnotu a popisek na osu (pokud showLabel je true, vloží text, jinak prázdný řetězec)
                         textTicker->addTick(tickValue, showLabel ? label : QString());
-
-                        // Přidáme hodnotu a její textový popisek na osu
-                        //textTicker->addTick(tickValue, label);
                     }
                 }
             }
+
             customPlot->xAxis->setTicker(textTicker);
         } else {
             customPlot->xAxis->setScaleType(QCPAxis::stLinear);
@@ -659,7 +667,17 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
             int startExp = static_cast<int>(std::floor(std::log10(fstart)));
             int stopExp = static_cast<int>(std::ceil(std::log10(fstop)));
 
-            const int labeledValues[] = {1, 2, 3, 4, 5, 6, 8};
+            // 1. Správný výpočet počtu dekád pomocí logaritmu
+            double decade_cnt = std::log10(fstop / fstart);
+
+            // 2. Deklarace vektoru před podmínkou, aby byl dostupný i ve for-cyklu
+            std::vector<int> labeledValues;
+
+            if (decade_cnt > 3) {
+                labeledValues = {1, 2, 5};
+            } else {
+                labeledValues = {1, 2, 3, 4, 5, 6, 8};
+            }
 
             // Procházíme dekády pomocí celočíselného exponentu (např. exp = 6, 7, 8, 9)
             for (int exp = startExp; exp <= stopExp; ++exp) {
@@ -685,17 +703,15 @@ void MainWindow::setupPlot(QCustomPlot *customPlot, double fstart, double fstop,
                             label = QString("%1").arg(tickValue, 0, 'g', 3);
                         }
 
-                        bool showLabel = std::find(std::begin(labeledValues),
-                                                   std::end(labeledValues),
-                                                   i) != std::end(labeledValues);
+                        // 3. Kontrola, zda se 'i' nachází ve vektoru (pomocí std::find)
+                        bool showLabel = std::find(labeledValues.begin(), labeledValues.end(), i) != labeledValues.end();
 
+                        // Přidáme hodnotu a popisek na osu (pokud showLabel je true, vloží text, jinak prázdný řetězec)
                         textTicker->addTick(tickValue, showLabel ? label : QString());
-
-                        // Přidáme hodnotu a její textový popisek na osu
-                        //textTicker->addTick(tickValue, label);
                     }
                 }
             }
+
             customPlot->xAxis->setTicker(textTicker);
         } else {
             customPlot->xAxis->setScaleType(QCPAxis::stLinear);

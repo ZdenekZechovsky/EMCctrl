@@ -164,6 +164,7 @@ void MainWindow::setupConnections()
     connect(ui->comboBox_1, &QComboBox::currentIndexChanged, this, &MainWindow::TransducerChanged);
     connect(ui->cleanButton_1, &QPushButton::clicked, this, &MainWindow::cleanSpectrum);
     connect(ui->redrawButton, &QPushButton::clicked, this, &MainWindow::redrawSpectrum);
+    connect(ui->savepdfButton, &QPushButton::clicked, this, &MainWindow::savePDFClicked);
 
     // CS114 buttons
     connect(ui->calibrateCS, &QPushButton::clicked, this, &MainWindow::prepareAndStartCalibrationCS114);

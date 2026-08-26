@@ -68,6 +68,7 @@ private slots:
     void onCS114MeasureClicked();
     void stopMeasurement();
     void pauseMeasurement();
+    void savePDFClicked();
 
     // --- Vykreslování a grafy (Plotting Updates) ---
     void prepareNewGraph(); // Nový slot pro přípravu grafu

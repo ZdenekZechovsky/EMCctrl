@@ -410,7 +410,7 @@ double GpibDevice::initSpectrumReadCE102(unsigned char gpibAddr, double fstart, 
     return 0;
 }
 
-double GpibDevice::initSpectrumNoTransducer(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time) {
+double GpibDevice::initSpectrumNoTransducer(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time, unsigned char transducer_attenuator) {
     if (gpibAddr == 0) return 0.0;
 
     int timeout = T1s;
@@ -480,16 +480,17 @@ double GpibDevice::initSpectrumNoTransducer(unsigned char gpibAddr, double fstar
         snprintf(cmd, sizeof(cmd), "SCAN%d:BAND:RES %d kHz\n", i, range.Res_BW_kHz);
         writeCommand(esiDescriptor, cmd);
 
-        snprintf(cmd, sizeof(cmd), "SCAN%d:TIME %d ms\n", i, range.Meas_Time_ms);
+        //snprintf(cmd, sizeof(cmd), "SCAN%d:TIME %d ms\n", i, range.Meas_Time_ms);
+        snprintf(cmd, sizeof(cmd), "SCAN%d:TIME %d ms\n", i, 1);
         writeCommand(esiDescriptor, cmd);
 
         // OPRAVA: Přidáno :AUTO do příkazu
         //snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT:AUTO %s\n", i, (range.Auto_Ranging) ? "ON" : "OFF");
-        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT:AUTO OFF\n", i);
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT:AUTO ON\n", i);
         writeCommand(esiDescriptor, cmd);
 
         // OPRAVA: Odstraněna mezera za % a smazáno MHz
-        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT 20dB\n", i);
+        snprintf(cmd, sizeof(cmd), "SCAN%d:INP:ATT %ddB\n", i, transducer_attenuator);
         writeCommand(esiDescriptor, cmd);
 
         snprintf(cmd, sizeof(cmd), "SCAN%d:INP:GAIN:STAT OFF\n", i);

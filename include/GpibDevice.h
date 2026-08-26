@@ -12,6 +12,7 @@ struct tEMC_measurement {
     bool Curentenable;
     double safetyDropdB;
     double sweepVoltagedBuV;
+    unsigned char tranducer_attenuator;
     unsigned char ATT_addr;
     unsigned char GEN_addr;
     unsigned char SMT_addr;
@@ -64,7 +65,7 @@ public:
     // ESI Analyzer configuration and basic readout
     double initSpectrumRead(unsigned char gpibAddr, double fstart, double fstop, int ord, int data_chunk_time);
     double initSpectrumReadCE102(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time);
-    double initSpectrumNoTransducer(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time);
+    double initSpectrumNoTransducer(unsigned char gpibAddr, double fstart, double fstop, int data_chunk_time, unsigned char transducer_attenuator);
 
     int sweepEsiBlocked(int ud,
                         double fstart,
