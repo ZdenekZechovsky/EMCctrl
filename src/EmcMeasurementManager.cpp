@@ -10,6 +10,11 @@
 #include <QTimer>
 #include <QDir>
 #include <QSettings>
+#include <QVector>
+#include <QPair>
+#include <QStack>
+#include <QtMath>
+#include <algorithm>
 
 #ifdef __linux__
 #include <gpib/ib.h>
@@ -25,6 +30,11 @@
 #define GPIB_IBCNT Ibcnt()
 #define GPIB_IBCNTL Ibcntl()
 #endif
+
+struct CalPoint {
+    double freqHz;
+    double corrDb;
+};
 
 constexpr double PRIJ_MAX = 120.0;  // Max allowed receiver voltage (dBuV)
 constexpr double GEN_MAX = 126.0;   // Max generator voltage
@@ -692,77 +702,166 @@ int EmcMeasurementManager::runS21Measure(tEMC_measurement* pEMC,
     return 0;
 }
 
+// Iterativní Ramer-Douglas-Peucker s vertikální chybou (přesně odpovídá lineární interpolaci)
+static QVector<CalPoint> compressRdp(const QVector<CalPoint>& pts, double epsilonDb)
+{
+    const int n = pts.size();
+    if (n <= 2) return pts;
+
+    QVector<bool> keep(n, false);
+    keep[0] = true;
+    keep[n - 1] = true;
+
+    QStack<QPair<int, int>> stack;
+    stack.push({0, n - 1});
+
+    while (!stack.isEmpty()) {
+        auto seg = stack.pop();
+        int start = seg.first;
+        int end   = seg.second;
+        if (end - start <= 1) continue;
+
+        double x0 = pts[start].freqHz;
+        double y0 = pts[start].corrDb;
+        double dx = pts[end].freqHz - x0;
+        double dy = pts[end].corrDb - y0;
+
+        int maxIdx = -1;
+        double maxErr = -1.0;
+
+        for (int i = start + 1; i < end; ++i) {
+            double t = (dx != 0.0) ? ((pts[i].freqHz - x0) / dx) : 0.0;
+            double yInterp = y0 + t * dy;
+            double err = qAbs(pts[i].corrDb - yInterp);
+
+            if (err > maxErr) {
+                maxErr = err;
+                maxIdx = i;
+            }
+        }
+
+        if (maxErr > epsilonDb && maxIdx > start) {
+            keep[maxIdx] = true;
+            stack.push({start, maxIdx});
+            stack.push({maxIdx, end});
+        }
+    }
+
+    QVector<CalPoint> result;
+    result.reserve(n);
+    for (int i = 0; i < n; ++i) {
+        if (keep[i]) result.append(pts[i]);
+    }
+    return result;
+}
+
 int EmcMeasurementManager::SmtUserCorrection(tEMC_measurement* pEMC, const QString& corFilePath, int inc_attenuator)
 {
     QFile file(corFilePath);
-
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
         qCritical() << "Chyba: Nepodařilo se otevřít soubor" << corFilePath;
         return -1;
     }
 
     QTextStream in(&file);
-    QStringList freqList;
-    QStringList powList;
+    QVector<CalPoint> rawPoints;
+
+    constexpr int MAX_SMT_POINTS = 160;
+    constexpr double MIN_CORR_DB = -40.0;
+    constexpr double MAX_CORR_DB =   6.0;
+    constexpr double INITIAL_TOLERANCE_DB = 0.02; // výchozí max. chyba v dB
 
     bool isFirstLine = true;
     while (!in.atEnd()) {
         QString line = in.readLine().trimmed();
         if (line.isEmpty()) continue;
 
-        // Přeskočení hlavičky CSV
-        if (isFirstLine && line.contains("Frequency", Qt::CaseInsensitive)) {
+        if (isFirstLine) {
             isFirstLine = false;
-            continue;
+            if (line.contains("Frequency", Qt::CaseInsensitive)) continue;
         }
 
-        // CSV je oddělené středníkem
         QStringList parts = line.split(';');
         if (parts.size() >= 2) {
-            bool okFreq, okLevel;
-            // QString::toDouble() spolehlivě zkonvertuje i formát "1.03035e+06"
-            double freqHz = parts[0].toDouble(&okFreq);
-            double measLevel = parts[1].toDouble(&okLevel);
+            bool okFreq = false, okLevel = false;
+            double freqHz = parts[0].trimmed().toDouble(&okFreq);
+            double measLevel = parts[1].trimmed().toDouble(&okLevel);
 
             if (okFreq && okLevel) {
-                // INVERZE ZNAMÉNKA: Pokud trasa zesiluje (kladné dB), musíme generátor stáhnout (záporná korekce)
-                double correctionDb = -measLevel - inc_attenuator;
-
-                // Uložení bodů. Frekvenci zapíšeme jako celé číslo (Hz), korekci na 3 desetinná místa.
-                freqList.append(QString::number(freqHz, 'f', 0));
-                powList.append(QString::number(correctionDb, 'f', 3));
+                double corrDb = -measLevel - inc_attenuator;
+                if (corrDb < MIN_CORR_DB || corrDb > MAX_CORR_DB) {
+                    qWarning() << "Korekce" << corrDb << "dB na" << freqHz
+                               << "Hz je mimo rozsah SMT-02 (-40 az +6 dB), orezavam!";
+                    corrDb = qBound(MIN_CORR_DB, corrDb, MAX_CORR_DB);
+                }
+                rawPoints.append({freqHz, corrDb});
             }
         }
     }
     file.close();
 
-    if (freqList.isEmpty()) {
+    if (rawPoints.isEmpty()) {
         qCritical() << "Chyba: Nebyla načtena žádná platná data z CSV!";
         return -1;
     }
-    qInfo() << "Úspěšně načteno" << freqList.size() << "bodů z CSV.";
+
+    // SMT-02 vyžaduje frekvence vzestupně
+    std::sort(rawPoints.begin(), rawPoints.end(), [](const CalPoint& a, const CalPoint& b) {
+        return a.freqHz < b.freqHz;
+    });
+
+    // Adaptivní komprese: začneme s 0.05 dB, pokud je bodů pořád > 160, toleranci navyšujeme
+    double toleranceDb = INITIAL_TOLERANCE_DB;
+    QVector<CalPoint> compressed = compressRdp(rawPoints, toleranceDb);
+    while (compressed.size() > MAX_SMT_POINTS && toleranceDb < 2.0) {
+        toleranceDb += 0.02;
+        compressed = compressRdp(rawPoints, toleranceDb);
+    }
+
+    if (compressed.size() > MAX_SMT_POINTS) {
+        qCritical() << "Chyba: Ani po kompresi se data nevešla do" << MAX_SMT_POINTS << "bodů.";
+        return -1;
+    }
+
+    QStringList freqList;
+    QStringList powList;
+    for (const auto& pt : compressed) {
+        freqList.append(QString::number(pt.freqHz, 'g', 7));
+        powList.append(QString::number(pt.corrDb, 'f', 2));
+    }
+
+    qInfo() << "Komprese:" << rawPoints.size() << "->" << compressed.size()
+            << "bodů (max. chyba:" << toleranceDb << "dB)";
 
     int udSMT = ibdev(0, pEMC->SMT_addr, 0, T100s, 1, 0);
+    if (udSMT < 0) {
+        qCritical() << "Chyba: Nepodařilo se otevřít GPIB spojení s SMT-02!";
+        return -1;
+    }
 
-    // SMT-02 očekává data oddělená čárkou. Poskládáme list do jednoho velkého stringu.
-    QString freqString = freqList.join(",");
-    QString powString = powList.join(",");
-    QString cmdFreq = "CORRection:CSET:DATA:FREQuency " + freqString + "\n";
-    QString cmdPow  = "CORRection:CSET:DATA:POWer " + powString + "\n";
+    QByteArray cmdFreq = ("CORRection:CSET:DATA:FREQuency " + freqList.join(",") + "\n").toUtf8();
+    QByteArray cmdPow  = ("CORRection:CSET:DATA:POWer " + powList.join(",") + "\n").toUtf8();
 
-    // Výběr tabulky UCOR0 (vymaže předchozí nebo založí novou)
-    hwDevice->writeCommand(udSMT, "CORRection:CSET:SELect 'UCOR0'");
+    // Vypnout korekci před zápisem (zabrání chybě -221 Settings conflict)
+    hwDevice->writeCommand(udSMT, "CORRection:STATe OFF\n");
+    hwDevice->writeCommand(udSMT, "CORRection:CSET:SELect \"UCOR0\"\n");
 
-    // 2. Převod QString -> QByteArray -> const char* a samotné odeslání do přístroje
-    hwDevice->writeCommand(udSMT, cmdFreq.toUtf8().constData());
-    hwDevice->writeCommand(udSMT, cmdPow.toUtf8().constData());
+    hwDevice->writeCommand(udSMT, cmdFreq.constData());
+    hwDevice->writeCommand(udSMT, cmdPow.constData());
 
-    // Aktivace korekční křivky
-    //hwDevice->writeCommand(udSMT, "CORRection:STATe ON");
+    // Aktivace korekce (odkomentujte pro automatické zapnutí)
+    // hwDevice->writeCommand(udSMT, "CORRection:STATe ON\n");
 
     ibonl(udSMT, 0);
 
-    StatusBarManager::instance().showMessage(QString("Correction successfully loaded, %1 points").arg(freqList.size()));
+    StatusBarManager::instance().showMessage(
+        QString("Correction loaded: %1/%2 points (tol %3 dB)")
+            .arg(compressed.size())
+            .arg(rawPoints.size())
+            .arg(toleranceDb, 0, 'f', 2)
+        );
 
     return 0;
 }
+
+

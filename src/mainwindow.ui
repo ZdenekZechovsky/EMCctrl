@@ -33,7 +33,7 @@
        <enum>Qt::LayoutDirection::LeftToRight</enum>
       </property>
       <property name="currentIndex">
-       <number>0</number>
+       <number>1</number>
       </property>
       <widget class="QWidget" name="tab">
        <attribute name="title">
@@ -876,6 +876,13 @@
               <widget class="QCheckBox" name="CorrcheckBox_2">
                <property name="text">
                 <string>Inc atten</string>
+               </property>
+              </widget>
+             </item>
+             <item row="4" column="0">
+              <widget class="QPushButton" name="cleanS21pushButton">
+               <property name="text">
+                <string>Clean graph</string>
                </property>
               </widget>
              </item>

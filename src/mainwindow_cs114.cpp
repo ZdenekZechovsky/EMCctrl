@@ -229,6 +229,9 @@ QVector<double> MainWindow::getFilteredCS114Frequencies(double fstart, double fs
 
 void MainWindow::sweepS21Measurement()
 {
+    static double fstart_old = 0, fstop_old = 0;
+    static bool correction_enable_old = false;
+
     stopFlag = std::make_shared<std::atomic<bool>>(false);
     pauseFlag = std::make_shared<std::atomic<bool>>(false);
 
@@ -251,6 +254,7 @@ void MainWindow::sweepS21Measurement()
     if (filePath.isEmpty()) return;
 
     ui->calibrateCS->setEnabled(false);
+
     EMC.fstart = ui->fstartCSSpinBox_2->value() * 1e6;
     EMC.fstop = ui->fstopCSSpinBox_2->value() * 1e6;
     EMC.sweepVoltagedBuV = ui->SweepVoltageSpinBox->value();
@@ -259,7 +263,17 @@ void MainWindow::sweepS21Measurement()
 
     QVector<double> testFreqs = getFilteredCS114Frequencies(EMC.fstart, EMC.fstop);
 
-    setupPlotS21(ui->qcustomplotWidget_2, EMC.fstart, EMC.fstop, testFreqs);
+    if( EMC.fstart != fstart_old ||
+        EMC.fstop != fstop_old ||
+        correction_enable != correction_enable_old)  {
+
+        fstart_old = EMC.fstart;
+        fstop_old = EMC.fstop;
+        correction_enable_old = correction_enable;
+
+        setupPlotS21(ui->qcustomplotWidget_2, EMC.fstart, EMC.fstop, testFreqs);
+    }
+
     //setupPlotClearLimit(ui->qcustomplotWidget_2, testFreqs);
 
     m_watcher.disconnect();
@@ -280,6 +294,14 @@ void MainWindow::sweepS21Measurement()
         measurementManager->runS21Measure(&EMC, testFreqs, filePath, stopFlag, pauseFlag, correction_enable);
     });
     m_watcher.setFuture(future);
+}
+
+void MainWindow::cleanS21Measurement()
+{
+    EMC.fstart = ui->fstartCSSpinBox_2->value() * 1e6;
+    EMC.fstop = ui->fstopCSSpinBox_2->value() * 1e6;
+    QVector<double> testFreqs = getFilteredCS114Frequencies(EMC.fstart, EMC.fstop);
+    setupPlotS21(ui->qcustomplotWidget_2, EMC.fstart, EMC.fstop, testFreqs);
 }
 
 void MainWindow::onCS114Clicked()
