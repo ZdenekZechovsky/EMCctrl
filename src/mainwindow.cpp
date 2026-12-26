@@ -175,6 +175,7 @@ void MainWindow::setupConnections()
     connect(ui->pauseCS_2, &QPushButton::clicked, this, &MainWindow::pauseMeasurement);
     connect(ui->sweepS21, &QPushButton::clicked, this, &MainWindow::sweepS21Measurement);
     connect(ui->cleanS21pushButton, &QPushButton::clicked, this, &MainWindow::cleanS21Measurement);
+    connect(ui->savePDF_2, &QPushButton::clicked, this, &MainWindow::savePDF_S21);
 
     // Explicitní propojení checkboxů v Qt 6
     connect(ui->disp1checkBox, &QCheckBox::checkStateChanged, this, &MainWindow::disp1checkBox_stateChanged);

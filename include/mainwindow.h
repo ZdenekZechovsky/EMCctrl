@@ -70,6 +70,7 @@ private slots:
     void pauseMeasurement();
     void savePDFClicked();
     void cleanS21Measurement();
+    void savePDF_S21();
 
     // --- Vykreslování a grafy (Plotting Updates) ---
     void prepareNewGraph(); // Nový slot pro přípravu grafu

@@ -13,6 +13,7 @@
 
 #include "GpibDevice.h"
 #include "EmcMeasurementManager.h"
+#include "StatusBarManager.h"
 
 void MainWindow::prepareNewGraph() {
     m_currentGraph = ui->qcustomplotWidget_2->addGraph();
@@ -303,6 +304,31 @@ void MainWindow::cleanS21Measurement()
     QVector<double> testFreqs = getFilteredCS114Frequencies(EMC.fstart, EMC.fstop);
     setupPlotS21(ui->qcustomplotWidget_2, EMC.fstart, EMC.fstop, testFreqs);
 }
+
+void MainWindow::savePDF_S21()
+{
+    // 1. Získání aktuálního času pro formát ddmmyy_hhmmss
+    QDateTime now = QDateTime::currentDateTime();
+    QString timestamp = now.toString("ddMMyy_hhmmss");
+
+    // 2. Sestavení názvu souboru
+    QString defaultFileName = QString("Sweep_measurement_%1.pdf").arg(timestamp);
+
+    // 3. Spojení cesty k dokumentům a názvu souboru
+    QString defaultPath = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+                          + "/" + defaultFileName;
+
+    // 4. Vyvolání dialogu (getSaveFileName automaticky předvyplní název z cesty)
+    filePath = QFileDialog::getSaveFileName(this,
+                                            tr("Save Measurement"),
+                                            defaultPath,
+                                            tr("PDF Files (*.pdf)"));
+    if (filePath.isEmpty()) return;
+
+    ui->qcustomplotWidget_2->savePdf(filePath);
+    StatusBarManager::instance().showMessage(QString("Graph saved to %1").arg(filePath));
+}
+
 
 void MainWindow::onCS114Clicked()
 {
